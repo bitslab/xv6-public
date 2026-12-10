@@ -6,6 +6,7 @@ _*
 *.sym
 *.img
 fmt/*
+xv6.pdf
 tags
 vectors.S
 bootblock

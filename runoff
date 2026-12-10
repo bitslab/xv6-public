@@ -4,12 +4,6 @@ echo This script takes a minute to run.  Be patient. 1>&2
 
 LC_CTYPE=C export LC_CTYPE
 
-# pad stdin to multiple of 120 lines
-pad()
-{
-	awk '{print} END{for(; NR%120!=0; NR++) print ""}'
-}
-
 # create formatted (numbered) files
 mkdir -p fmt
 rm -f fmt/*
@@ -178,66 +172,33 @@ done
 
 perl -n -e 'print if s/^([0-9]+ [a-zA-Z0-9_]+)\(.*$/\1/;' alltext |
 	egrep -v ' (STUB|usage|main|if|for)$' >>defs
-#perl -n -e 'print if s/^([0-9]+) STUB\(([a-zA-Z0-9_]+)\)$/\1 \2/;' alltext \
-#	>>defs
-(
->s.defs
 
-# make reference list
+# make reference list: where each name is defined, then where it is used
 for i in `awk '{print $2}' defs | sort -f | uniq`
 do
 	defs=`egrep '^[0-9]+ '$i'( |$)' defs | awk '{print $1}'`
-	echo $i $defs >>s.defs
 	uses=`egrep -h '([^a-zA-Z_0-9])'$i'($|[^a-zA-Z_0-9])' alltext | awk '{print $1}'`
 	if [ "x$defs" != "x$uses" ]; then
 		echo $i $defs
 		echo $uses |fmt -29 | sed 's/^/    /'
-#	else
-#		echo $i defined but not used >&2
 	fi
-done
-) >refs
+done >refs
 
-# build defs list
-awk '
+# lay the cross-reference out in two text columns before it is paginated
+pr -t -l50 -2 refs >refs.2col
+
+# describe the book to bookps.py: style, sheet padding, file, running title
 {
-	printf("%04d %s\n", $2, $1);
-	for(i=3; i<=NF; i++)
-		printf("%04d    \" \n", $i);
-}
-' s.defs > t.defs
-
-# format the whole thing
-(
-	../pr.pl README
-	../pr.pl -h "table of contents" toc
-	# pr -t -2 t.defs | ../pr.pl -h "definitions" | pad
-	pr -t -l50 -2 refs | ../pr.pl -h "cross-references" | pad
-	# pr.pl -h "definitions" -2 t.defs | pad
-	# pr.pl -h "cross-references" -2 refs | pad
+	printf 'plain\tnopad\t%s\t%s\n' README 'README'
+	printf 'index\tnopad\t%s\t%s\n' toc 'table of contents'
+	printf 'index\tpad\t%s\t%s\n' refs.2col 'cross-references'
 	for i in $files
 	do
-		../pr.pl -h "xv6/$i" $i
+		printf 'code\tnopad\t%s\txv6/%s\n' "$i" "$i"
 	done
-) | mpage -m50t50b -o -bLetter -T -t -2 -FCourier -L60 >all.ps
-grep Pages: all.ps
+} >manifest
 
-# if we have the nice font, use it
-nicefont=LucidaSans-Typewriter83
-if [ ! -f ../$nicefont ]
-then
-	if git cat-file blob font:$nicefont > ../$nicefont~; then
-		mv ../$nicefont~ ../$nicefont
-	fi
-fi
-if [ -f ../$nicefont ]
-then
-	echo $nicefont
-	(sed 1q all.ps; cat ../$nicefont; sed "1d; s/Courier/$nicefont/" all.ps) >allf.ps
-else
-	echo ugly font!
-	cp all.ps allf.ps
-fi
-ps2pdf allf.ps ../xv6.pdf
-# cd ..
-# pdftops xv6.pdf xv6.ps
+# format the whole thing; the page layout is in bookps.py's LAYOUT block
+../bookps.py manifest >all.ps
+grep '^%%Pages:' all.ps
+ps2pdf all.ps ../xv6.pdf
