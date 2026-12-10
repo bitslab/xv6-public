@@ -45,5 +45,6 @@ Then run "make TOOLPREFIX=<your-tool-prefix>".
 
 To run xv6, install the QEMU PC simulators.  To run in QEMU, run "make qemu".
 
-To create a typeset version of the code, run "make xv6.pdf".  This
-requires the "mpage" utility.  See http://www.mesa.nl/pub/mpage/.
+To create a typeset version of the code, run "make xv6.pdf".  This requires
+Python 3 and ghostscript's "ps2pdf".  Page geometry (margins, column
+placement, type size) is set in the LAYOUT block of bookps.py.
